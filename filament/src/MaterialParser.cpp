@@ -702,8 +702,7 @@ bool ChunkUniformInterfaceBlock::unflatten(Unflattener& unflattener,
                       BufferInterfaceBlock::Precision(fieldPrecision) }});
     }
 
-    *uib = builder.build();
-    return true;
+    return builder.tryBuild(uib);
 }
 
 bool ChunkSamplerInterfaceBlock::unflatten(Unflattener& unflattener,

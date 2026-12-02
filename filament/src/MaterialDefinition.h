@@ -63,7 +63,8 @@ struct MaterialDefinition {
         std::tuple<uint8_t, utils::CString, backend::Program::UniformInfo>>;
 
     // public only due to std::make_unique().
-    MaterialDefinition(FEngine& engine, std::unique_ptr<MaterialParser> parser);
+    MaterialDefinition(FEngine& engine, std::unique_ptr<MaterialParser> parser,
+            BufferInterfaceBlock uniformInterfaceBlock);
 
     // Free GPU resources owned by this MaterialDefinition.
     void terminate(FEngine& engine);

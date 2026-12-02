@@ -26,6 +26,7 @@
 
 #include "ds/ColorPassDescriptorSet.h"
 
+#include <private/filament/BufferInterfaceBlock.h>
 #include <private/filament/DescriptorSets.h>
 #include <private/filament/EngineEnums.h>
 #include <private/filament/PushConstantInfo.h>
@@ -131,6 +132,15 @@ std::unique_ptr<MaterialDefinition> MaterialDefinition::create(FEngine& engine,
         }
     }
 
+    BufferInterfaceBlock uniformInterfaceBlock;
+    if (!parser->getUIB(&uniformInterfaceBlock)) {
+        CString name;
+        parser->getName(&name);
+        LOG(ERROR) << "The material '" << name.c_str_safe()
+                   << "' has an invalid uniform interface block.";
+        return nullptr;
+    }
+
     // processDescriptorSets() only asserts on these, which is compiled out in release builds.
     MaterialParser::DescriptorSetLayoutContainer descriptorSetLayout;
     if (!parser->getDescriptorSetLayout(&descriptorSetLayout)) {
@@ -223,7 +233,8 @@ std::unique_ptr<MaterialDefinition> MaterialDefinition::create(FEngine& engine,
         }
     }
 
-    auto definition = std::make_unique<MaterialDefinition>(engine, std::move(parser));
+    auto definition = std::make_unique<MaterialDefinition>(
+            engine, std::move(parser), std::move(uniformInterfaceBlock));
     if (engine.features.material.check_device_sampler_limits &&
             !definition->checkSamplerLimits(engine)) {
         definition->terminate(engine);
@@ -329,8 +340,10 @@ void MaterialDefinition::terminate(FEngine& engine) {
 }
 
 MaterialDefinition::MaterialDefinition(FEngine& engine,
-        std::unique_ptr<MaterialParser> materialParser)
-        : uniqueId(engine.getMaterialCache().allocateDefinitionId()),
+        std::unique_ptr<MaterialParser> materialParser,
+        BufferInterfaceBlock uib)
+        : uniformInterfaceBlock(std::move(uib)),
+          uniqueId(engine.getMaterialCache().allocateDefinitionId()),
           mMaterialParser(std::move(materialParser)) {
 
     processMain();
@@ -364,9 +377,6 @@ void MaterialDefinition::processMain() {
     UTILS_UNUSED_IN_RELEASE bool success;
 
     success = mMaterialParser->getSIB(&samplerInterfaceBlock);
-    assert_invariant(success);
-
-    success = mMaterialParser->getUIB(&uniformInterfaceBlock);
     assert_invariant(success);
 
     if (UTILS_UNLIKELY(mMaterialParser->getShaderLanguage() == ShaderLanguage::ESSL1)) {
